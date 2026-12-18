@@ -3,6 +3,7 @@
 * Add native sealed UDP upload with configurable host, port, key id and key
 * Default UDP key id to 1 and disable uploads when the key is unavailable
 * Add `sendSealed` for one-off sealed UDP payloads
+* Support incremental log reads with `getLogs(sinceMs)`
 * Remove iOS platform support
 
 ## 1.1.4

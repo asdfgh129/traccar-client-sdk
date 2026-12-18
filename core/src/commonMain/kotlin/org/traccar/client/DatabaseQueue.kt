@@ -1,6 +1,7 @@
 package org.traccar.client
 
 import app.cash.sqldelight.db.SqlDriver
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.sync.Mutex
@@ -8,7 +9,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.traccar.client.db.Database
 
-class DatabaseQueue(driver: SqlDriver) : PositionQueue {
+class DatabaseQueue(
+    driver: SqlDriver,
+    private val config: Config,
+) : PositionQueue {
 
     private val queries = Database(driver).positionQueries
     private val mutex = Mutex()
@@ -27,6 +31,10 @@ class DatabaseQueue(driver: SqlDriver) : PositionQueue {
                     battery = position.battery?.toLong(),
                     charging = position.charging?.let { if (it) 1L else 0L },
                 )
+                val cutoff = Clock.System.now().toEpochMilliseconds() - config.queueTtlSeconds * 1000
+                queries.deleteBefore(cutoff)
+                val overflow = queries.count().executeAsOne() - config.queueCapacity
+                if (overflow > 0) queries.removeBatch(overflow)
             }
         }
     }
@@ -49,11 +57,45 @@ class DatabaseQueue(driver: SqlDriver) : PositionQueue {
         }
     }
 
+    override suspend fun peekBatch(limit: Int): List<Position> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            queries.peekBatch(limit.toLong()).executeAsList().map { row ->
+                Position(
+                    latitude = row.latitude,
+                    longitude = row.longitude,
+                    accuracy = row.accuracy,
+                    time = row.time,
+                    altitude = row.altitude,
+                    speed = row.speed,
+                    bearing = row.bearing,
+                    battery = row.battery?.toInt(),
+                    charging = row.charging?.let { it != 0L },
+                )
+            }
+        }
+    }
+
     override suspend fun removeFirst() {
         withContext(Dispatchers.IO) {
             mutex.withLock {
                 queries.removeFirst()
             }
         }
+    }
+
+    override suspend fun remove(count: Int) {
+        if (count <= 1) {
+            removeFirst()
+            return
+        }
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                queries.removeBatch(count.toLong())
+            }
+        }
+    }
+
+    override suspend fun count(): Long = withContext(Dispatchers.IO) {
+        mutex.withLock { queries.count().executeAsOne() }
     }
 }

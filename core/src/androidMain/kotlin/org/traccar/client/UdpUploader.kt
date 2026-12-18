@@ -16,6 +16,7 @@ import java.net.InetAddress
 internal class UdpUploader(
     private val config: Config,
     private val scope: CoroutineScope,
+    private val powerState: AndroidPowerState,
 ) : Uploader {
 
     private val host = config.udpHost?.takeUnless { it.isBlank() }
@@ -37,8 +38,6 @@ internal class UdpUploader(
     }
     private val address by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { InetAddress.getByName(host) }
     private val socket = DatagramSocket()
-    private val copyDelays = buildSendDelays(config)
-    private val copyIntervals = copyDelays.zipWithNext { first, second -> second - first }
 
     init {
         scope.coroutineContext[Job]?.invokeOnCompletion { close() }
@@ -46,11 +45,11 @@ internal class UdpUploader(
 
     override suspend fun upload(position: Position): Boolean = withContext(Dispatchers.IO) {
         try {
-            val payload = positionParameters(config, position).formUrlEncode().toByteArray(Charsets.UTF_8)
-            val packet = UdpPacket.seal(keyId, key, payload)
+            val packet = seal(position)
             sendDatagram(packet)
-            scheduleCopies(packet)
-            Log.log("UDP upload sent ${packet.size} bytes x${copyDelays.size}")
+            val delays = buildSendDelays(config, powerState.isConstrained(config.lowBatteryThreshold))
+            scheduleCopies(packet, delays.zipWithNext { first, second -> second - first })
+            Log.log("UDP upload sent ${packet.size} bytes x${delays.size}")
             true
         } catch (e: CancellationException) {
             throw e
@@ -60,15 +59,35 @@ internal class UdpUploader(
         }
     }
 
+    override suspend fun uploadBatch(positions: List<Position>): Boolean = withContext(Dispatchers.IO) {
+        try {
+            for (position in positions) {
+                sendDatagram(seal(position))
+            }
+            Log.log("UDP batch sent ${positions.size} positions")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Log.log("UDP batch error: ${e.message}")
+            false
+        }
+    }
+
+    private fun seal(position: Position): ByteArray {
+        val payload = positionParameters(config, position).formUrlEncode().toByteArray(Charsets.UTF_8)
+        return UdpPacket.seal(keyId, key, payload)
+    }
+
     private fun sendDatagram(packet: ByteArray) {
         socket.send(DatagramPacket(packet, packet.size, address, port))
     }
 
-    private fun scheduleCopies(packet: ByteArray) {
-        if (copyIntervals.isEmpty()) return
+    private fun scheduleCopies(packet: ByteArray, intervals: List<Long>) {
+        if (intervals.isEmpty()) return
         scope.launch(Dispatchers.IO) {
             try {
-                for (interval in copyIntervals) {
+                for (interval in intervals) {
                     delay(interval)
                     sendDatagram(packet)
                 }
@@ -85,7 +104,8 @@ internal class UdpUploader(
     }
 
     private companion object {
-        fun buildSendDelays(config: Config): List<Long> {
+        fun buildSendDelays(config: Config, constrained: Boolean): List<Long> {
+            if (constrained) return listOf(0L)
             val location = config.location.effective
             if (location.distanceMeters > 0 || location.intervalSeconds <= 0) {
                 return listOf(0L)

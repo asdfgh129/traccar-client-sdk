@@ -176,10 +176,13 @@ class TraccarClientSdk {
     return result ?? false;
   }
 
-  /// Returns recent diagnostic entries, oldest first.
-  Future<List<LogEntry>> getLogs() async {
-    final raw =
-        await _channel.invokeListMethod<Map<dynamic, dynamic>>('getLogs');
+  /// Returns diagnostic entries newer than [sinceMs], oldest first.
+  /// Omit [sinceMs] to read the full log.
+  Future<List<LogEntry>> getLogs({int sinceMs = 0}) async {
+    final raw = await _channel.invokeListMethod<Map<dynamic, dynamic>>(
+      'getLogs',
+      {'sinceMs': sinceMs},
+    );
     if (raw == null) return const [];
     return raw
         .map((m) => LogEntry(

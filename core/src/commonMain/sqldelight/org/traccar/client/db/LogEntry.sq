@@ -18,3 +18,13 @@ DELETE FROM LogEntry;
 trim:
 DELETE FROM LogEntry
 WHERE id <= (SELECT MAX(id) - :keep FROM LogEntry);
+
+selectSince:
+SELECT time, message
+FROM LogEntry
+WHERE time > :since
+ORDER BY id ASC;
+
+trimBefore:
+DELETE FROM LogEntry
+WHERE time < :time;

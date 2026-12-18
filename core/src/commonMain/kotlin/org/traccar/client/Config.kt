@@ -17,6 +17,11 @@ data class Config(
     val udpPort: Int? = null,
     val udpKeyId: Int? = 1,
     @Transient val udpKey: String? = null,
+    val queueCapacity: Int = 2000,
+    val queueTtlSeconds: Long = 604800L,
+    val queueBatchSize: Int = 20,
+    val maxUploadAttempts: Int = 5,
+    val lowBatteryThreshold: Int = 20,
 ) {
     constructor(serverUrl: String, deviceId: String) : this(serverUrl, deviceId, LocationConfig())
 }

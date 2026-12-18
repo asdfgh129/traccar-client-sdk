@@ -29,6 +29,14 @@ interval=300s -> 5 packets
 
 Copies use the same timestamp and nonce so the server can discard duplicates before decryption. The server must deduplicate by key id plus nonce for at least five minutes.
 
+## Reliability and power
+
+The Android queue keeps at most `queueCapacity` positions and discards records older than `queueTtlSeconds`. The sync loop uploads up to `queueBatchSize` positions at a time, retries with exponential backoff plus jitter, and drops a batch after `maxUploadAttempts` failures so permanently failing uploads cannot grow the database without bound.
+
+Under low battery, Power Save, or Doze, UDP redundancy copies are disabled while the position itself is still sent. Non-GMS devices use a position-based stationary detector when `stopDetection` is enabled; GMS activity and geofence detectors remain the preferred implementation when available.
+
+SDK logs are trimmed in batches and support incremental reads through `getLogs(sinceMs)`.
+
 ## Documentation
 
 Full documentation - installation, configuration, API, and architecture - is on the Traccar website:

@@ -61,7 +61,9 @@ class TraccarClientSdkPlugin :
                 sharedTracker()?.state?.value?.enabled ?: false
             }
             "getLogs" -> scope.launchHandler(result) {
-                sharedTracker()?.getLogs()?.map {
+                val args = call.arguments as? Map<*, *>
+                val since = (args?.get("sinceMs") as? Number)?.toLong() ?: 0L
+                sharedTracker()?.getLogs(since)?.map {
                     mapOf("time" to it.time, "message" to it.message)
                 } ?: emptyList<Map<String, Any>>()
             }

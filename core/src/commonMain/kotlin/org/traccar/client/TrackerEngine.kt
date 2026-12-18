@@ -1,7 +1,9 @@
 package org.traccar.client
 
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.channels.Channel
@@ -14,6 +16,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 class TrackerEngine internal constructor(
     private val stateStore: StateStore,
@@ -24,6 +27,8 @@ class TrackerEngine internal constructor(
     private val processors: List<PositionProcessor>,
     private val uploader: Uploader,
     private val buffer: Boolean,
+    private val batchSize: Int = 20,
+    private val maxAttempts: Int = 5,
     scope: ComponentCoroutineScope,
     private val initialBackoff: Duration = 5.seconds,
     private val maxBackoff: Duration = 5.minutes,
@@ -88,23 +93,35 @@ class TrackerEngine internal constructor(
 
     private suspend fun syncLoop() {
         var backoff = initialBackoff
+        var attempts = 0
         while (currentCoroutineContext().isActive) {
-            val pending = queue.peek()
+            val batch = queue.peekBatch(batchSize)
             when {
-                pending == null -> pipelineWakeUp.receive()
+                batch.isEmpty() -> pipelineWakeUp.receive()
                 !network.isOnline.value -> {
                     Log.log("Offline, waiting for network")
-                    network.isOnline.first { it }
-                    Log.log("Network restored")
+                    withTimeoutOrNull(30.seconds) { network.isOnline.first { it } }
+                    Log.log("Network check finished")
                 }
-                uploader.upload(pending) -> {
-                    queue.removeFirst()
+                uploader.uploadBatch(batch) -> {
+                    queue.remove(batch.size)
                     backoff = initialBackoff
+                    attempts = 0
                 }
                 else -> {
-                    Log.log("Upload failed, retrying in $backoff")
-                    delay(backoff)
-                    backoff = (backoff * 2).coerceAtMost(maxBackoff)
+                    attempts++
+                    if (attempts >= maxAttempts) {
+                        Log.log("Dropping ${batch.size} positions after $attempts failed attempts")
+                        queue.remove(batch.size)
+                        attempts = 0
+                        backoff = initialBackoff
+                    } else {
+                        val jitter = Random.nextLong(0, backoff.inWholeMilliseconds / 5 + 1)
+                        val delayDuration = backoff + jitter.milliseconds
+                        Log.log("Upload failed, retrying in $delayDuration")
+                        delay(delayDuration)
+                        backoff = (backoff * 2).coerceAtMost(maxBackoff)
+                    }
                 }
             }
         }

@@ -8,7 +8,7 @@ import com.google.android.gms.common.GoogleApiAvailability
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -33,10 +33,11 @@ internal actual fun platformModule(): Module = module {
         when {
             config.udpHost.isNullOrBlank() && config.udpKey.isNullOrBlank() -> HttpUploader(config, get())
             config.udpHost.isNullOrBlank() || config.udpKey.isNullOrBlank() -> DisabledUploader()
-            else -> UdpUploader(config, get())
+            else -> UdpUploader(config, get(), get())
         }
     }
     single<NetworkMonitor> { AndroidNetworkMonitor(get(), get()) }
+    single { AndroidPowerState(get()) }
     single<PositionProcessor> { AndroidBatteryProcessor(get()) }
 
     single<LocationSource>(named("platform")) {
@@ -55,23 +56,23 @@ internal actual fun platformModule(): Module = module {
     single { GeofenceDetector(get(), get(), get(), get(), get()) }
     single { WakeLockHolder(get(), get(), get()) }
     single { AlarmHeartbeatTrigger(get(), get(), get(), get()) }
+    single { PositionStationaryDetector(get(), get(), get(), get()) }
     single { ForegroundServiceHolder(get(), get(), get()) }
 
     single<List<SignalSource>> {
         val config = get<Config>()
-        val context = get<Context>()
-        val available = playServicesAvailable(context)
-        val stopDetection = config.location.stopDetection && available
+        val available = playServicesAvailable(get<Context>())
         if (config.location.stopDetection && !available) {
-            Log.log("Stop detection disabled: Google Play Services unavailable")
-            get<ComponentCoroutineScope>().launch {
-                get<StateStore>().update { it.copy(paused = false) }
-            }
+            Log.log("Using platform stop detection: Google Play Services unavailable")
         }
         buildList {
-            if (stopDetection) {
-                add(get<ActivityRecognitionDetector>())
-                add(get<GeofenceDetector>())
+            if (config.location.stopDetection) {
+                if (available) {
+                    add(get<ActivityRecognitionDetector>())
+                    add(get<GeofenceDetector>())
+                } else {
+                    add(get<PositionStationaryDetector>())
+                }
                 if (config.location.heartbeatIntervalSeconds > 0) {
                     add(get<AlarmHeartbeatTrigger>())
                 }

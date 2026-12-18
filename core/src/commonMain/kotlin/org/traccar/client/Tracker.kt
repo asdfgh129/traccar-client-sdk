@@ -42,7 +42,7 @@ class Tracker internal constructor(
         return uploader.upload(processed)
     }
 
-    suspend fun getLogs(): List<LogEntry> = Log.store?.all() ?: emptyList()
+    suspend fun getLogs(sinceMs: Long = 0L): List<LogEntry> = Log.store?.all(sinceMs) ?: emptyList()
 
     suspend fun clearLogs() = Log.store?.clear()
 

@@ -8,7 +8,7 @@ import org.koin.dsl.module
 
 internal fun coreModule(): Module = module {
     single { ConfigStore(get()) }
-    single<PositionQueue> { DatabaseQueue(get()) }
+    single<PositionQueue> { DatabaseQueue(get(), get()) }
     single<LocationSource> { CoalescingLocationSource(get(named("platform"))) }
     single<Flow<Position>> { get<LocationSource>().positions }
     single<StateFlow<State>> { get<StateStore>().state }
@@ -26,6 +26,8 @@ internal fun coreModule(): Module = module {
             processors = listOf(get<LocationFilter>(), get()),
             uploader = get(),
             buffer = get<Config>().buffer,
+            batchSize = get<Config>().queueBatchSize,
+            maxAttempts = get<Config>().maxUploadAttempts,
             scope = get(),
         )
     }

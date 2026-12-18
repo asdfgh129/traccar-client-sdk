@@ -15,9 +15,11 @@ class LogStore(driver: SqlDriver) {
         queries.insert(time = Clock.System.now().toEpochMilliseconds(), message = message)
     }
 
-    suspend fun all(): List<LogEntry> = withContext(Dispatchers.IO) {
-        queries.selectAll().executeAsList().map {
-            LogEntry(time = it.time, message = it.message)
+    suspend fun all(since: Long = 0L): List<LogEntry> = withContext(Dispatchers.IO) {
+        if (since <= 0L) {
+            queries.selectAll().executeAsList().map { LogEntry(time = it.time, message = it.message) }
+        } else {
+            queries.selectSince(since).executeAsList().map { LogEntry(time = it.time, message = it.message) }
         }
     }
 
@@ -27,5 +29,9 @@ class LogStore(driver: SqlDriver) {
 
     suspend fun trim(keep: Int) = withContext(Dispatchers.IO) {
         queries.trim(keep.toLong())
+    }
+
+    suspend fun trimBefore(time: Long) = withContext(Dispatchers.IO) {
+        queries.trimBefore(time)
     }
 }
