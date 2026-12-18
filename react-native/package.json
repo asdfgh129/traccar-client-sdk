@@ -1,7 +1,7 @@
 {
   "name": "react-native-traccar-client-sdk",
   "version": "1.1.4",
-  "description": "React Native module for background location tracking. Wraps the Traccar Client SDK for Android and iOS.",
+  "description": "React Native module for background location tracking. Wraps the Traccar Client SDK for Android.",
   "main": "./lib/module/index.js",
   "module": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
@@ -11,8 +11,6 @@
     "src",
     "lib",
     "android",
-    "ios",
-    "react-native-traccar-client-sdk.podspec",
     "!**/build",
     "!**/node_modules"
   ],

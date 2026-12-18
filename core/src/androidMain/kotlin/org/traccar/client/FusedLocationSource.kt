@@ -102,7 +102,7 @@ class FusedLocationSource(
         val token = CancellationTokenSource()
         currentLocationToken = token
         val request = CurrentLocationRequest.Builder()
-            .setPriority(Priority.PRIORITY_HIGH_ACCURACY)
+            .setPriority(locationConfig.accuracy.toFusedPriority())
             .setDurationMillis(LOCATION_FETCH_TIMEOUT.inWholeMilliseconds)
             .build()
         return try {

@@ -7,23 +7,42 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.koin.core.module.Module
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.traccar.client.db.Database
 
+private fun playServicesAvailable(context: Context): Boolean =
+    GoogleApiAvailability.getInstance()
+        .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
+
 internal actual fun platformModule(): Module = module {
     single<Context> { applicationContext }
-    single<SqlDriver> { AndroidSqliteDriver(Database.Schema, get(), "tracker.db") }
-    single { HttpClient(Android) }
-    single<NetworkMonitor> { AndroidNetworkMonitor(get()) }
+    single<SqlDriver> {
+        AndroidSqliteDriver(Database.Schema, get(), "tracker.db").also { driver ->
+            get<ComponentCoroutineScope>().coroutineContext[Job]?.invokeOnCompletion { driver.close() }
+        }
+    }
+    single { HttpClient(Android).also { client ->
+        get<ComponentCoroutineScope>().coroutineContext[Job]?.invokeOnCompletion { client.close() }
+    } }
+    single<Uploader> {
+        val config = get<Config>()
+        when {
+            config.udpHost.isNullOrBlank() && config.udpKey.isNullOrBlank() -> HttpUploader(config, get())
+            config.udpHost.isNullOrBlank() || config.udpKey.isNullOrBlank() -> DisabledUploader()
+            else -> UdpUploader(config, get())
+        }
+    }
+    single<NetworkMonitor> { AndroidNetworkMonitor(get(), get()) }
     single<PositionProcessor> { AndroidBatteryProcessor(get()) }
 
-    single<LocationSource> {
+    single<LocationSource>(named("platform")) {
         val context = get<Context>()
         val config = get<Config>()
-        val playServicesAvailable = GoogleApiAvailability.getInstance()
-            .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
-        val useFused = !config.preferPlatformProviders && playServicesAvailable
+        val useFused = !config.preferPlatformProviders && playServicesAvailable(context)
         Log.log("Using ${if (useFused) "Fused" else "Android"}LocationSource")
         if (useFused) {
             FusedLocationSource(get(), get(), get(), get())
@@ -40,8 +59,17 @@ internal actual fun platformModule(): Module = module {
 
     single<List<SignalSource>> {
         val config = get<Config>()
+        val context = get<Context>()
+        val available = playServicesAvailable(context)
+        val stopDetection = config.location.stopDetection && available
+        if (config.location.stopDetection && !available) {
+            Log.log("Stop detection disabled: Google Play Services unavailable")
+            get<ComponentCoroutineScope>().launch {
+                get<StateStore>().update { it.copy(paused = false) }
+            }
+        }
         buildList {
-            if (config.location.stopDetection) {
+            if (stopDetection) {
                 add(get<ActivityRecognitionDetector>())
                 add(get<GeofenceDetector>())
                 if (config.location.heartbeatIntervalSeconds > 0) {

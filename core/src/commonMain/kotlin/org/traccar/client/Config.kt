@@ -1,6 +1,7 @@
 package org.traccar.client
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 data class Config(
@@ -12,6 +13,10 @@ data class Config(
     val preferPlatformProviders: Boolean = false,
     val notification: NotificationConfig = NotificationConfig(),
     val headers: Map<String, String> = emptyMap(),
+    val udpHost: String? = null,
+    val udpPort: Int? = null,
+    val udpKeyId: Int? = 1,
+    @Transient val udpKey: String? = null,
 ) {
     constructor(serverUrl: String, deviceId: String) : this(serverUrl, deviceId, LocationConfig())
 }

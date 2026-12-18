@@ -58,6 +58,10 @@ class Config {
     this.buffer = true,
     this.preferPlatformProviders = false,
     this.notification = const NotificationConfig(),
+    this.udpHost,
+    this.udpPort,
+    this.udpKeyId = 1,
+    this.udpKey,
   });
 
   final String serverUrl;
@@ -78,10 +82,23 @@ class Config {
 
   /// When true, the Android SDK uses the platform `LocationManager` directly
   /// even when Google Play Services is available. Default `false` picks the
-  /// Fused Location Provider when Play Services is present. Ignored on iOS.
+  /// Fused Location Provider when Play Services is present.
   final bool preferPlatformProviders;
 
   final NotificationConfig notification;
+
+  /// When set, the Android SDK sends sealed UDP packets directly to this host
+  /// instead of uploading over HTTP.
+  final String? udpHost;
+
+  /// UDP port paired with [udpHost].
+  final int? udpPort;
+
+  /// Key id used in the sealed UDP header.
+  final int? udpKeyId;
+
+  /// Base64-encoded 32 byte AES key, stored securely by the app.
+  final String? udpKey;
 
   Map<String, Object?> _toMap() => {
         'serverUrl': serverUrl,
@@ -92,6 +109,10 @@ class Config {
         'buffer': buffer,
         'preferPlatformProviders': preferPlatformProviders,
         'notification': notification._toMap(),
+        'udpHost': udpHost,
+        'udpPort': udpPort,
+        'udpKeyId': udpKeyId,
+        'udpKey': udpKey,
       };
 }
 
@@ -170,4 +191,26 @@ class TraccarClientSdk {
 
   /// Clears all stored diagnostic entries.
   Future<void> clearLogs() => _channel.invokeMethod<void>('clearLogs');
+
+  /// Sends one sealed UDP payload with the supplied retry delays.
+  /// Used by one-off relay updates; background tracking uploads are handled
+  /// natively by the SDK.
+  Future<bool> sendSealed({
+    required String host,
+    required int port,
+    int keyId = 1,
+    required String key,
+    required String payload,
+    List<int> delaysMs = const [0],
+  }) async {
+    final result = await _channel.invokeMethod<bool>('sendSealed', {
+      'host': host,
+      'port': port,
+      'keyId': keyId,
+      'key': key,
+      'payload': payload,
+      'delaysMs': delaysMs,
+    });
+    return result ?? false;
+  }
 }

@@ -1,3 +1,10 @@
+## 1.1.5
+
+* Add native sealed UDP upload with configurable host, port, key id and key
+* Default UDP key id to 1 and disable uploads when the key is unavailable
+* Add `sendSealed` for one-off sealed UDP payloads
+* Remove iOS platform support
+
 ## 1.1.4
 
 * Add support for custom HTTP headers

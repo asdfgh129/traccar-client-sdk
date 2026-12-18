@@ -5,33 +5,42 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.core.content.getSystemService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
+class AndroidNetworkMonitor(
+    context: Context,
+    scope: CoroutineScope,
+) : NetworkMonitor {
 
     private val connectivityManager: ConnectivityManager =
         checkNotNull(context.applicationContext.getSystemService())
     override val isOnline = MutableStateFlow(currentStatus())
+    private val callback = object : ConnectivityManager.NetworkCallback() {
+        override fun onCapabilitiesChanged(
+            network: Network,
+            capabilities: NetworkCapabilities,
+        ) {
+            update(capabilities.isUsable())
+        }
+
+        override fun onLost(network: Network) {
+            update(false)
+        }
+
+        override fun onUnavailable() {
+            update(false)
+        }
+    }
 
     init {
-        connectivityManager.registerDefaultNetworkCallback(
-            object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(
-                    network: Network,
-                    capabilities: NetworkCapabilities,
-                ) {
-                    update(capabilities.isUsable())
-                }
+        connectivityManager.registerDefaultNetworkCallback(callback)
+        scope.coroutineContext[Job]?.invokeOnCompletion { close() }
+    }
 
-                override fun onLost(network: Network) {
-                    update(false)
-                }
-
-                override fun onUnavailable() {
-                    update(false)
-                }
-            },
-        )
+    private fun close() {
+        connectivityManager.unregisterNetworkCallback(callback)
     }
 
     private fun update(online: Boolean) {

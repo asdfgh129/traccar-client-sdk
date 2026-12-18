@@ -1,5 +1,5 @@
 name: traccar_client_sdk
-description: "Flutter plugin for background location tracking. Wraps the Traccar Client SDK for Android and iOS."
+description: "Flutter plugin for background location tracking. Wraps the Traccar Client SDK for Android."
 version: 1.1.4
 repository: https://github.com/traccar/traccar-client-sdk
 
@@ -21,6 +21,4 @@ flutter:
     platforms:
       android:
         package: org.traccar.traccar_client_sdk
-        pluginClass: TraccarClientSdkPlugin
-      ios:
         pluginClass: TraccarClientSdkPlugin

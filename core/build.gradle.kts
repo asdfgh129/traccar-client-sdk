@@ -1,5 +1,3 @@
-import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
-
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidKotlinMultiplatformLibrary)
@@ -27,20 +25,6 @@ kotlin {
         androidResources.enable = true
     }
 
-    val xcframework = XCFramework("TraccarClientSDK")
-
-    listOf(
-        iosX64(),
-        iosArm64(),
-        iosSimulatorArm64(),
-    ).forEach { iosTarget ->
-        iosTarget.binaries.framework {
-            baseName = "TraccarClientSDK"
-            isStatic = true
-            xcframework.add(this)
-        }
-    }
-
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
@@ -54,13 +38,6 @@ kotlin {
             implementation(libs.androidx.activity)
             implementation(libs.sqldelight.android.driver)
             implementation(libs.play.services.location)
-        }
-        iosMain.dependencies {
-            implementation(libs.ktor.client.darwin)
-            implementation(libs.sqldelight.native.driver)
-        }
-        commonTest.dependencies {
-            implementation(kotlin("test"))
         }
     }
 }

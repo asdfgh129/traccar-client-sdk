@@ -1,6 +1,7 @@
 package org.traccar.traccar_client_sdk
 
 import android.content.Context
+import android.util.Base64
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -16,6 +17,7 @@ import org.traccar.client.Config
 import org.traccar.client.LocationConfig
 import org.traccar.client.NotificationConfig
 import org.traccar.client.requestPosition
+import org.traccar.client.sendSealedUdp
 import org.traccar.client.sharedTracker
 import org.traccar.client.startTracking
 
@@ -67,6 +69,22 @@ class TraccarClientSdkPlugin :
                 sharedTracker()?.clearLogs()
                 null
             }
+            "sendSealed" -> scope.launchHandler(result) {
+                val args = call.arguments as Map<*, *>
+                val host = args["host"] as String
+                val port = (args["port"] as Number).toInt()
+                val keyId = (args["keyId"] as? Number)?.toInt() ?: 1
+                val key = try {
+                    Base64.decode(args["key"] as String, Base64.DEFAULT)
+                } catch (e: IllegalArgumentException) {
+                    throw IllegalArgumentException("UDP key must be base64", e)
+                }
+                val payload = args["payload"] as String
+                val delays = (args["delaysMs"] as? List<*>)?.map {
+                    (it as Number).toLong()
+                } ?: listOf(0L)
+                sendSealedUdp(host, port, keyId, key, payload, delays)
+            }
             else -> result.notImplemented()
         }
     }
@@ -90,7 +108,7 @@ class TraccarClientSdkPlugin :
     private fun parseConfig(args: Map<*, *>): Config {
         val location = args["location"] as Map<*, *>
         val notification = args["notification"] as Map<*, *>
-        return Config(
+        val config = Config(
             serverUrl = args["serverUrl"] as String,
             headers = args["headers"] as? Map<String, String> ?: emptyMap(),
             deviceId = args["deviceId"] as String,
@@ -108,6 +126,33 @@ class TraccarClientSdkPlugin :
             buffer = args["buffer"] as Boolean,
             preferPlatformProviders = args["preferPlatformProviders"] as Boolean,
             notification = NotificationConfig(text = notification["text"] as String),
+        )
+
+        val udpHost = args["udpHost"] as? String
+        val udpPort = (args["udpPort"] as? Number)?.toInt()
+        val udpKeyId = (args["udpKeyId"] as? Number)?.toInt() ?: 1
+        val udpKey = args["udpKey"] as? String
+        val udpConfigured = !udpHost.isNullOrBlank()
+            || udpPort != null
+            || !udpKey.isNullOrBlank()
+        if (udpConfigured) {
+            require(!udpHost.isNullOrBlank()) { "UDP host is required" }
+            require(udpPort != null && udpPort in 1..65535) { "UDP port must be 1..65535" }
+            require(udpKeyId in 1..255) { "UDP key id must be 1..255" }
+            require(!udpKey.isNullOrBlank()) { "UDP key is required" }
+            val decoded = try {
+                Base64.decode(udpKey, Base64.DEFAULT)
+            } catch (e: IllegalArgumentException) {
+                throw IllegalArgumentException("UDP key must be base64", e)
+            }
+            require(decoded.size == 32) { "UDP key must be 32 bytes" }
+        }
+
+        return config.copy(
+            udpHost = udpHost?.takeUnless { it.isBlank() },
+            udpPort = udpPort,
+            udpKeyId = udpKeyId,
+            udpKey = udpKey?.takeUnless { it.isBlank() },
         )
     }
 }

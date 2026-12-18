@@ -3,16 +3,17 @@ package org.traccar.client
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.module.Module
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 internal fun coreModule(): Module = module {
     single { ConfigStore(get()) }
     single<PositionQueue> { DatabaseQueue(get()) }
+    single<LocationSource> { CoalescingLocationSource(get(named("platform"))) }
     single<Flow<Position>> { get<LocationSource>().positions }
     single<StateFlow<State>> { get<StateStore>().state }
     single { ComponentCoroutineScope() }
 
-    single<Uploader> { HttpUploader(get(), get()) }
     single { LocationFilter(get(), get()) }
 
     single {
