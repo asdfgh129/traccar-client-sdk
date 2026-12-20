@@ -1,5 +1,6 @@
 package org.traccar.client
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.core.module.Module
@@ -13,6 +14,7 @@ internal fun coreModule(): Module = module {
     single<Flow<Position>> { get<LocationSource>().positions }
     single<StateFlow<State>> { get<StateStore>().state }
     single { ComponentCoroutineScope() }
+    single<CoroutineScope> { get<ComponentCoroutineScope>() }
 
     single { LocationFilter(get(), get()) }
 
