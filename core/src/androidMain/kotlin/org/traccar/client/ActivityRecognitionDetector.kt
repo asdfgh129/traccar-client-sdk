@@ -196,6 +196,8 @@ class ActivityRecognitionReceiver : BroadcastReceiver() {
             try {
                 sharedTracker()
                 events.tryEmit(intent)
+            } catch (e: Throwable) {
+                Log.log("Activity recognition receiver failed: ${e.message}")
             } finally {
                 pending.finish()
             }

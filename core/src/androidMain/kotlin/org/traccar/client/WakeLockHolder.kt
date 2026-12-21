@@ -37,8 +37,13 @@ class WakeLockHolder(
     }
 
     private fun release() {
-        wakeLock?.release() ?: return
+        val current = wakeLock ?: return
         wakeLock = null
+        try {
+            current.release()
+        } catch (_: RuntimeException) {
+            // Ignore: wake lock may already have been released during teardown.
+        }
         Log.log("Wakelock released")
     }
 }

@@ -72,6 +72,8 @@ class HeartbeatReceiver : BroadcastReceiver() {
             try {
                 sharedTracker()
                 events.tryEmit(Unit)
+            } catch (e: Throwable) {
+                Log.log("Heartbeat receiver failed: ${e.message}")
             } finally {
                 pending.finish()
             }

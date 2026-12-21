@@ -121,6 +121,8 @@ class GeofenceReceiver : BroadcastReceiver() {
             try {
                 sharedTracker()
                 events.tryEmit(intent)
+            } catch (e: Throwable) {
+                Log.log("Geofence receiver failed: ${e.message}")
             } finally {
                 pending.finish()
             }

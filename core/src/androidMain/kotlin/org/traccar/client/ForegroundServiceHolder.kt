@@ -71,7 +71,11 @@ class TrackerService : Service() {
         }
 
         serviceScope.launch {
-            sharedTracker()?.let { startInForeground(it.config.notification) }
+            try {
+                sharedTracker()?.let { startInForeground(it.config.notification) }
+            } catch (e: Throwable) {
+                Log.log("Service tracker init failed: ${e.message}")
+            }
         }
         return START_STICKY
     }
