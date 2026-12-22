@@ -30,6 +30,7 @@ class DatabaseQueue(
                     bearing = position.bearing,
                     battery = position.battery?.toLong(),
                     charging = position.charging?.let { if (it) 1L else 0L },
+                    alarm = position.alarm,
                 )
                 val cutoff = Clock.System.now().toEpochMilliseconds() - config.queueTtlSeconds * 1000
                 queries.deleteBefore(cutoff)
@@ -52,6 +53,7 @@ class DatabaseQueue(
                     bearing = row.bearing,
                     battery = row.battery?.toInt(),
                     charging = row.charging?.let { it != 0L },
+                    alarm = row.alarm,
                 )
             }
         }
@@ -70,6 +72,7 @@ class DatabaseQueue(
                     bearing = row.bearing,
                     battery = row.battery?.toInt(),
                     charging = row.charging?.let { it != 0L },
+                    alarm = row.alarm,
                 )
             }
         }

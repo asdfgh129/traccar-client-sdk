@@ -10,7 +10,7 @@ data class Config(
     val wakeLock: Boolean = false,
     val buffer: Boolean = true,
     @Deprecated("GMS has been removed; platform providers are always used")
-    val preferPlatformProviders: Boolean = true,
+    val preferPlatformProviders: Boolean = false,
     val notification: NotificationConfig = NotificationConfig(),
     val headers: Map<String, String> = emptyMap(),
     val udpHost: String? = null,
@@ -47,8 +47,8 @@ data class LocationConfig(
     val angleDegrees: Int = 0,
     val stopDetection: Boolean = true,
     val stopTimeoutSeconds: Int = 60,
-    val stationaryRadiusMeters: Int = 100,
-    val heartbeatIntervalSeconds: Int = 0,
+    val stationaryRadiusMeters: Int = 50,
+    val heartbeatIntervalSeconds: Int = 300,
 )
 
 @Serializable

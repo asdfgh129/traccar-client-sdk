@@ -40,7 +40,7 @@ class ForegroundServiceHolder(
     private fun start() {
         val intent = Intent(appContext, TrackerService::class.java)
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && TrackerService.hasNotificationPermission(appContext)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 appContext.startForegroundService(intent)
             } else {
                 appContext.startService(intent)
@@ -61,6 +61,7 @@ class TrackerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        ensureNotificationChannel(this)
         Log.log("Service created")
     }
 
@@ -89,7 +90,6 @@ class TrackerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startInForeground(settings: NotificationConfig): Boolean {
-        if (!hasNotificationPermission(this)) return true
         val notification = buildNotification(settings)
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

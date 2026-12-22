@@ -28,7 +28,7 @@ class AndroidLocationSource(
     private val appContext = context.applicationContext
     private val locationManager: LocationManager = checkNotNull(appContext.getSystemService())
 
-    override val positions = MutableSharedFlow<Position>(extraBufferCapacity = 8)
+    override val positions = MutableSharedFlow<Position>(extraBufferCapacity = 64)
 
     private var listener: LocationListenerCompat? = null
     private var currentLocationCancellation: CancellationSignal? = null
@@ -57,7 +57,7 @@ class AndroidLocationSource(
     private suspend fun ensureStopped(awaitFinalFix: Boolean) {
         if (listener == null) return
         if (awaitFinalFix) {
-            val finalFix = awaitCurrentLocation()
+            val finalFix = withTimeoutOrNull(LOCATION_FETCH_TIMEOUT) { awaitCurrentLocation() }
             finalFix?.let { positions.emit(it.toPosition()) }
         }
         stopUpdates()

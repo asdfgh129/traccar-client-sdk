@@ -25,14 +25,19 @@ class AlarmHeartbeatTrigger(
     private val intervalSeconds = config.location.heartbeatIntervalSeconds
     private val appContext = context.applicationContext
     private val alarmManager: AlarmManager = checkNotNull(appContext.getSystemService())
+    private val createdAtElapsed = SystemClock.elapsedRealtime()
 
     override val signals = MutableSharedFlow<Signal>(extraBufferCapacity = 8)
 
     init {
         scope.launch {
-            HeartbeatReceiver.events.collect {
-                signals.emit(Signal.HeartbeatTick)
-                if (state.value.enabled && state.value.paused) scheduleNext()
+            HeartbeatReceiver.events.collect { firedAt ->
+                if (firedAt >= createdAtElapsed) {
+                    signals.emit(Signal.HeartbeatTick)
+                    if (state.value.enabled && state.value.paused) scheduleNext()
+                } else {
+                    Log.log("Ignoring stale heartbeat alarm")
+                }
             }
         }
         scope.observeState(state, { it.enabled && it.paused }, inactive = false) { active ->
@@ -70,8 +75,11 @@ class HeartbeatReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                sharedTracker()
-                events.tryEmit(Unit)
+                if (sharedTracker() != null) {
+                    events.tryEmit(SystemClock.elapsedRealtime())
+                } else {
+                    Log.log("Heartbeat ignored - tracker not initialized")
+                }
             } catch (e: Throwable) {
                 Log.log("Heartbeat receiver failed: ${e.message}")
             } finally {
@@ -81,6 +89,9 @@ class HeartbeatReceiver : BroadcastReceiver() {
     }
 
     internal companion object {
-        val events = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 8)
+        // Replay keeps a tick delivered when the alarm fires while the
+        // component collector is starting; each trigger ignores events older
+        // than its own creation time so a new tracker never replays old ticks.
+        val events = MutableSharedFlow<Long>(replay = 1, extraBufferCapacity = 8)
     }
 }

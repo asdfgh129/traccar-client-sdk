@@ -15,7 +15,7 @@ An Android background location tracking SDK for [Traccar](https://www.traccar.or
   - header: `UI`, version `1`, key id, timestamp, 12-byte nonce;
   - header is also used as AES-GCM AAD;
   - default key id is `1`;
-  - the 32-byte AES key is base64 encoded in config, but is marked transient and is not persisted to `tracker.db`.
+  - the 32-byte AES key is base64 encoded in config and stored with the rest of the config in the SDK's private app database so background restarts can keep uploading.
 
 If `udpHost` is configured but `udpKey` is missing, the SDK installs a disabled uploader. It does not create `UdpUploader` and does not fall back to HTTP.
 
@@ -31,9 +31,9 @@ Copies use the same timestamp and nonce so the server can discard duplicates bef
 
 ## Reliability and power
 
-The Android queue keeps at most `queueCapacity` positions and discards records older than `queueTtlSeconds`. The sync loop uploads up to `queueBatchSize` positions at a time, retries with exponential backoff plus jitter, and drops a batch after `maxUploadAttempts` failures so permanently failing uploads cannot grow the database without bound.
+The Android queue keeps at most `queueCapacity` positions and discards records older than `queueTtlSeconds` (including the `alarm` field). The sync loop uploads up to `queueBatchSize` positions at a time and retries with exponential backoff plus jitter; after `maxUploadAttempts` failures it logs and keeps the batch for further retries instead of discarding positions, relying on the queue capacity and TTL to bound storage. Sealed packets are cached across retries so retries and copies reuse the same nonce.
 
-Under low battery, Power Save, or Doze, UDP redundancy copies are disabled while the position itself is still sent. Android uses `LocationManager` and a position-based stationary detector exclusively; there are no Google Play Services dependencies. While stationary, a periodic single fix detects movement so tracking can resume.
+Under low battery, Power Save, or Doze, UDP redundancy copies are disabled while the position itself is still sent. Android uses `LocationManager` and a position-based stationary detector exclusively; there are no Google Play Services dependencies. While stationary, a single fresh fix is polled on an interval independent of the heartbeat (default heartbeat 300s, `0` disables it); the exit radius is capped at the reporting distance so movement always resumes tracking. The position filter applies distance, time and angle triggers as OR conditions using the raw config, while provider throttling uses the distance-driven effective config.
 
 SDK logs are trimmed in batches and support incremental reads through `getLogs(sinceMs)`.
 

@@ -13,7 +13,7 @@ class LocationFilter(
     private val stateStore: StateStore,
 ) : PositionProcessor {
 
-    private val locationConfig: LocationConfig = config.location.effective
+    private val locationConfig: LocationConfig = config.location
     private var lastAccepted: Position? = stateStore.state.value.lastAcceptedLocation
     private var lastProcessedPaused: Boolean = stateStore.state.value.paused
 

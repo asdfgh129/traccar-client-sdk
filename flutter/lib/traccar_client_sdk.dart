@@ -12,8 +12,8 @@ class LocationConfig {
     this.angleDegrees = 0,
     this.stopDetection = true,
     this.stopTimeoutSeconds = 60,
-    this.stationaryRadiusMeters = 100,
-    this.heartbeatIntervalSeconds = 0,
+    this.stationaryRadiusMeters = 50,
+    this.heartbeatIntervalSeconds = 300,
   });
 
   final Accuracy accuracy;

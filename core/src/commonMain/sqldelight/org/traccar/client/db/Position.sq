@@ -8,15 +8,16 @@ CREATE TABLE Position (
     speed REAL,
     bearing REAL,
     battery INTEGER,
-    charging INTEGER
+    charging INTEGER,
+    alarm TEXT
 );
 
 enqueue:
-INSERT INTO Position(latitude, longitude, accuracy, time, altitude, speed, bearing, battery, charging)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO Position(latitude, longitude, accuracy, time, altitude, speed, bearing, battery, charging, alarm)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 peek:
-SELECT latitude, longitude, accuracy, time, altitude, speed, bearing, battery, charging
+SELECT latitude, longitude, accuracy, time, altitude, speed, bearing, battery, charging, alarm
 FROM Position
 ORDER BY id ASC
 LIMIT 1;
@@ -33,7 +34,7 @@ DELETE FROM Position
 WHERE time < :time;
 
 peekBatch:
-SELECT latitude, longitude, accuracy, time, altitude, speed, bearing, battery, charging
+SELECT latitude, longitude, accuracy, time, altitude, speed, bearing, battery, charging, alarm
 FROM Position
 ORDER BY id ASC
 LIMIT :limit;

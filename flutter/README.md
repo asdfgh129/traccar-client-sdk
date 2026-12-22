@@ -23,7 +23,7 @@ Config(
 )
 ```
 
-`udpKey` is held in memory by the SDK and is not persisted to `tracker.db`. If `udpHost` is set but `udpKey` is missing, uploads are disabled; there is no HTTP fallback.
+`udpKey` is stored with the SDK config in the app's private database so background restarts can continue uploading; TraceOne also keeps it in secure storage. If `udpHost` is set but `udpKey` is missing, uploads are disabled; there is no HTTP fallback. Defaults are `distanceMeters=75`, `intervalSeconds=300`, `stopTimeoutSeconds=60`, `stationaryRadiusMeters=50` and `heartbeatIntervalSeconds=300` (`0` disables heartbeats). Optional fields are parsed with these defaults and invalid values are clamped.
 
 `sendSealed()` is available for one-off sealed UDP payloads such as relay address updates. Continuous position reporting is handled natively by the SDK uploader.
 

@@ -38,6 +38,8 @@ internal class UdpUploader(
     }
     private val address by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { InetAddress.getByName(host) }
     private val socket = DatagramSocket()
+    private val sealLock = Any()
+    private val sealedPackets = LinkedHashMap<Position, ByteArray>()
 
     init {
         scope.coroutineContext[Job]?.invokeOnCompletion { close() }
@@ -48,6 +50,7 @@ internal class UdpUploader(
             val packet = seal(position)
             val constrained = powerState.isConstrained(config.lowBatteryThreshold)
             val delays = sendWithCopies(packet, constrained)
+            forgetSealed(listOf(position))
             Log.log("UDP upload sent ${packet.size} bytes x${delays.size}")
             true
         } catch (e: CancellationException) {
@@ -64,6 +67,7 @@ internal class UdpUploader(
             for (position in positions) {
                 sendWithCopies(seal(position), constrained)
             }
+            forgetSealed(positions)
             Log.log("UDP batch sent ${positions.size} positions")
             true
         } catch (e: CancellationException) {
@@ -75,8 +79,26 @@ internal class UdpUploader(
     }
 
     private fun seal(position: Position): ByteArray {
+        synchronized(sealLock) {
+            sealedPackets[position]?.let { return it }
+        }
         val payload = positionParameters(config, position).formUrlEncode().toByteArray(Charsets.UTF_8)
-        return UdpPacket.seal(keyId, key, payload)
+        val packet = UdpPacket.seal(keyId, key, payload)
+        synchronized(sealLock) {
+            if (sealedPackets.size >= MAX_SEALED_CACHE) {
+                sealedPackets.remove(sealedPackets.keys.first())
+            }
+            sealedPackets[position] = packet
+        }
+        return packet
+    }
+
+    private fun forgetSealed(positions: List<Position>) {
+        synchronized(sealLock) {
+            for (position in positions) {
+                sealedPackets.remove(position)
+            }
+        }
     }
 
     private fun sendDatagram(packet: ByteArray) {
@@ -111,6 +133,8 @@ internal class UdpUploader(
     }
 
     private companion object {
+        const val MAX_SEALED_CACHE = 256
+
         fun buildSendDelays(config: Config, constrained: Boolean): List<Long> {
             if (constrained) return listOf(0L)
             val location = config.location.effective

@@ -123,33 +123,44 @@ class TraccarClientSdkPlugin :
 
     @Suppress("UNCHECKED_CAST")
     private fun parseConfig(args: Map<*, *>): Config {
-        val location = args["location"] as Map<*, *>
-        val notification = args["notification"] as Map<*, *>
+        val location = args["location"] as? Map<*, *> ?: emptyMap<Any?, Any?>()
+        val notification = args["notification"] as? Map<*, *> ?: emptyMap<Any?, Any?>()
+        val serverUrl = (args["serverUrl"] as? String)?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("serverUrl is required")
+        val deviceId = (args["deviceId"] as? String)?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("deviceId is required")
+        val headers = (args["headers"] as? Map<*, *>)
+            ?.entries
+            ?.associate { it.key.toString() to it.value.toString() }
+            ?: emptyMap()
         val config = Config(
-            serverUrl = args["serverUrl"] as String,
-            headers = args["headers"] as? Map<String, String> ?: emptyMap(),
-            deviceId = args["deviceId"] as String,
+            serverUrl = serverUrl,
+            headers = headers,
+            deviceId = deviceId,
             location = LocationConfig(
-                accuracy = Accuracy.valueOf(location["accuracy"] as String),
-                distanceMeters = (location["distanceMeters"] as Number).toInt(),
-                intervalSeconds = (location["intervalSeconds"] as Number).toInt(),
-                angleDegrees = (location["angleDegrees"] as Number).toInt(),
-                stopDetection = location["stopDetection"] as Boolean,
-                stopTimeoutSeconds = (location["stopTimeoutSeconds"] as Number).toInt(),
-                stationaryRadiusMeters = (location["stationaryRadiusMeters"] as Number).toInt(),
-                heartbeatIntervalSeconds = (location["heartbeatIntervalSeconds"] as Number).toInt(),
+                accuracy = parseAccuracy(location["accuracy"]),
+                distanceMeters = location.intValue("distanceMeters", 75).coerceAtLeast(0),
+                intervalSeconds = location.intValue("intervalSeconds", 300).coerceAtLeast(0),
+                angleDegrees = location.intValue("angleDegrees", 0).coerceIn(0, 360),
+                stopDetection = location.boolValue("stopDetection", true),
+                stopTimeoutSeconds = location.intValue("stopTimeoutSeconds", 60).coerceAtLeast(1),
+                stationaryRadiusMeters = location.intValue("stationaryRadiusMeters", 50).coerceAtLeast(1),
+                heartbeatIntervalSeconds = location.intValue("heartbeatIntervalSeconds", 300).coerceAtLeast(0),
             ),
-            wakeLock = args["wakeLock"] as Boolean,
-            buffer = args["buffer"] as Boolean,
-            preferPlatformProviders = args["preferPlatformProviders"] as? Boolean ?: true,
-            notification = NotificationConfig(text = notification["text"] as String),
+            wakeLock = args.boolValue("wakeLock", false),
+            buffer = args.boolValue("buffer", true),
+            preferPlatformProviders = args.boolValue("preferPlatformProviders", false),
+            notification = NotificationConfig(
+                text = (notification["text"] as? String)?.takeIf { it.isNotBlank() }
+                    ?: NotificationConfig().text,
+            ),
         )
 
-        val udpHost = args["udpHost"] as? String
-        val udpPort = (args["udpPort"] as? Number)?.toInt()
-        val udpKeyId = (args["udpKeyId"] as? Number)?.toInt() ?: 1
-        val udpKey = args["udpKey"] as? String
-        val udpComplete = !udpHost.isNullOrBlank() && udpPort != null && !udpKey.isNullOrBlank()
+        val udpHost = (args["udpHost"] as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        val udpPort = args.intValueOrNull("udpPort")
+        val udpKeyId = args.intValueOrNull("udpKeyId") ?: 1
+        val udpKey = (args["udpKey"] as? String)?.takeIf { it.isNotBlank() }
+        val udpComplete = udpHost != null && udpPort != null && udpKey != null
         if (udpComplete) {
             require(udpPort!! in 1..65535) { "UDP port must be 1..65535" }
             require(udpKeyId in 1..255) { "UDP key id must be 1..255" }
@@ -168,4 +179,21 @@ class TraccarClientSdkPlugin :
             udpKey = if (udpComplete) udpKey else null,
         )
     }
+
+    private fun parseAccuracy(value: Any?): Accuracy = when ((value as? String)?.uppercase()) {
+        "HIGHEST" -> Accuracy.HIGHEST
+        "HIGH" -> Accuracy.HIGH
+        "LOW" -> Accuracy.LOW
+        else -> Accuracy.MEDIUM
+    }
+
+    private fun Map<*, *>.intValueOrNull(key: String): Int? =
+        (this[key] as? Number)?.toInt()
+            ?: (this[key] as? String)?.trim()?.toIntOrNull()
+
+    private fun Map<*, *>.intValue(key: String, default: Int): Int =
+        intValueOrNull(key) ?: default
+
+    private fun Map<*, *>.boolValue(key: String, default: Boolean): Boolean =
+        this[key] as? Boolean ?: default
 }

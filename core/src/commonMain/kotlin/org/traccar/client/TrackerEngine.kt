@@ -122,18 +122,16 @@ class TrackerEngine internal constructor(
                 }
                 else -> {
                     attempts++
-                    if (attempts >= maxAttempts) {
-                        Log.log("Dropping ${batch.size} positions after $attempts failed attempts")
-                        queue.remove(batch.size)
-                        attempts = 0
-                        backoff = initialBackoff
-                    } else {
-                        val jitter = Random.nextLong(0, backoff.inWholeMilliseconds / 5 + 1)
-                        val delayDuration = backoff + jitter.milliseconds
-                        Log.log("Upload failed, retrying in $delayDuration")
-                        delay(delayDuration)
-                        backoff = (backoff * 2).coerceAtMost(maxBackoff)
+                    if (attempts == maxAttempts) {
+                        Log.log(
+                            "Upload failed $attempts times; keeping ${batch.size} positions and retrying with backoff",
+                        )
                     }
+                    val jitter = Random.nextLong(0, backoff.inWholeMilliseconds / 5 + 1)
+                    val delayDuration = backoff + jitter.milliseconds
+                    Log.log("Upload failed, retrying in $delayDuration")
+                    delay(delayDuration)
+                    backoff = (backoff * 2).coerceAtMost(maxBackoff)
                 }
             }
         }
