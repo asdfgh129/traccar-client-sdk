@@ -40,8 +40,12 @@ internal class PositionStationaryDetector(
                 delay(pollInterval)
                 val state = stateStore.state.value
                 if (state.enabled && state.paused) {
-                    locationSource.fetchOnce()
-                        ?.let { observe(it, Clock.System.now().toEpochMilliseconds()) }
+                    val fresh = locationSource.fetchOnce(allowCached = false)
+                    if (fresh != null) {
+                        observe(fresh, Clock.System.now().toEpochMilliseconds())
+                    } else {
+                        Log.log("Stationary poll skipped - no fresh location")
+                    }
                 }
             }
         }
