@@ -80,9 +80,8 @@ class Config {
   /// drop it on failure (real-time only).
   final bool buffer;
 
-  /// When true, the Android SDK uses the platform `LocationManager` directly
-  /// even when Google Play Services is available. Default `false` picks the
-  /// Fused Location Provider when Play Services is present.
+  /// Deprecated and ignored. Android always uses the platform
+  /// `LocationManager`; there are no Google Play Services dependencies.
   final bool preferPlatformProviders;
 
   final NotificationConfig notification;

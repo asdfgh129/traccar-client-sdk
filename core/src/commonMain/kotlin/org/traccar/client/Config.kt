@@ -1,7 +1,6 @@
 package org.traccar.client
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 
 @Serializable
 data class Config(
@@ -10,13 +9,14 @@ data class Config(
     val location: LocationConfig = LocationConfig(),
     val wakeLock: Boolean = false,
     val buffer: Boolean = true,
-    val preferPlatformProviders: Boolean = false,
+    @Deprecated("GMS has been removed; platform providers are always used")
+    val preferPlatformProviders: Boolean = true,
     val notification: NotificationConfig = NotificationConfig(),
     val headers: Map<String, String> = emptyMap(),
     val udpHost: String? = null,
     val udpPort: Int? = null,
     val udpKeyId: Int? = 1,
-    @Transient val udpKey: String? = null,
+    val udpKey: String? = null,
     val queueCapacity: Int = 2000,
     val queueTtlSeconds: Long = 604800L,
     val queueBatchSize: Int = 20,
@@ -24,6 +24,14 @@ data class Config(
     val lowBatteryThreshold: Int = 20,
 ) {
     constructor(serverUrl: String, deviceId: String) : this(serverUrl, deviceId, LocationConfig())
+
+    init {
+        require(queueCapacity >= 1) { "queueCapacity must be at least 1" }
+        require(queueTtlSeconds >= 0) { "queueTtlSeconds cannot be negative" }
+        require(queueBatchSize in 1..queueCapacity) { "queueBatchSize must be 1..queueCapacity" }
+        require(maxUploadAttempts >= 1) { "maxUploadAttempts must be at least 1" }
+        require(lowBatteryThreshold in 0..100) { "lowBatteryThreshold must be 0..100" }
+    }
 }
 
 @Serializable

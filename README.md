@@ -33,7 +33,7 @@ Copies use the same timestamp and nonce so the server can discard duplicates bef
 
 The Android queue keeps at most `queueCapacity` positions and discards records older than `queueTtlSeconds`. The sync loop uploads up to `queueBatchSize` positions at a time, retries with exponential backoff plus jitter, and drops a batch after `maxUploadAttempts` failures so permanently failing uploads cannot grow the database without bound.
 
-Under low battery, Power Save, or Doze, UDP redundancy copies are disabled while the position itself is still sent. Non-GMS devices use a position-based stationary detector when `stopDetection` is enabled; GMS activity and geofence detectors remain the preferred implementation when available.
+Under low battery, Power Save, or Doze, UDP redundancy copies are disabled while the position itself is still sent. Android uses `LocationManager` and a position-based stationary detector exclusively; there are no Google Play Services dependencies. While stationary, a periodic single fix detects movement so tracking can resume.
 
 SDK logs are trimmed in batches and support incremental reads through `getLogs(sinceMs)`.
 

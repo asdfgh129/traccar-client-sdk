@@ -43,6 +43,8 @@ class AndroidLocationSource(
                 }
             } catch (e: SecurityException) {
                 Log.log("Location permission missing: $e")
+            } catch (e: IllegalStateException) {
+                Log.log("Location provider unavailable: $e")
             }
         }
     }
@@ -68,21 +70,25 @@ class AndroidLocationSource(
     } catch (e: SecurityException) {
         Log.log("Location permission missing: $e")
         null
+    } catch (e: IllegalStateException) {
+        Log.log("Location provider unavailable: $e")
+        null
     }
 
     private fun startUpdates() {
         val newListener = LocationListenerCompat { location ->
             positions.tryEmit(location.toPosition())
         }
+        val provider = locationConfig.accuracy.toAndroidProvider()
         locationManager.requestLocationUpdates(
-            locationConfig.accuracy.toAndroidProvider(),
+            provider,
             locationConfig.intervalSeconds * 1000L,
             locationConfig.distanceMeters.toFloat(),
             newListener,
             Looper.getMainLooper(),
         )
         listener = newListener
-        Log.log("Location updates started")
+        Log.log("Location updates started provider=$provider")
     }
 
     private fun stopUpdates() {
@@ -125,13 +131,19 @@ class AndroidLocationSource(
     )
 
     private fun Accuracy.toAndroidProvider(): String {
-        val preferred = when (this) {
-            Accuracy.HIGHEST, Accuracy.HIGH -> LocationManager.GPS_PROVIDER
-            Accuracy.MEDIUM -> LocationManager.NETWORK_PROVIDER
-            Accuracy.LOW -> LocationManager.PASSIVE_PROVIDER
+        val ordered = when (this) {
+            Accuracy.HIGHEST, Accuracy.HIGH -> listOf(
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+            )
+            Accuracy.MEDIUM, Accuracy.LOW -> listOf(
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.GPS_PROVIDER,
+            )
         }
-        val available = locationManager.allProviders
-        return preferred.takeIf { it in available } ?: available.firstOrNull()
+        val enabled = locationManager.getProviders(true)
+        return ordered.firstOrNull { it in enabled }
+            ?: enabled.firstOrNull()
             ?: throw IllegalStateException("No location provider available")
     }
 }

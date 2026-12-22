@@ -42,7 +42,10 @@ class LocationFilter(
         val angleTrigger = locationConfig.angleDegrees > 0 &&
             previous.bearing != null && position.bearing != null &&
             bearingChange(previous.bearing, position.bearing) >= locationConfig.angleDegrees
-        if (timeTrigger || distanceTrigger || angleTrigger) {
+        val unfiltered = locationConfig.intervalSeconds <= 0 &&
+            locationConfig.distanceMeters <= 0 &&
+            locationConfig.angleDegrees <= 0
+        if (unfiltered || timeTrigger || distanceTrigger || angleTrigger) {
             persistAccepted(position)
             Log.log("Location accepted ${position.latitude},${position.longitude}")
             return position

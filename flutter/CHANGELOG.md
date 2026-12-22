@@ -1,5 +1,8 @@
 ## 1.1.5
 
+* Remove all Google Play Services dependencies and use platform-only location and stationary detection
+* Persist the UDP key with the configuration so it survives process restarts
+* Apply UDP redundancy and low-power suppression to queued batch uploads
 * Add native sealed UDP upload with configurable host, port, key id and key
 * Default UDP key id to 1 and disable uploads when the key is unavailable
 * Add `sendSealed` for one-off sealed UDP payloads

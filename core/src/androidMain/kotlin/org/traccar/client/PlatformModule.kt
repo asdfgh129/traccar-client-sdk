@@ -3,20 +3,13 @@ package org.traccar.client
 import android.content.Context
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.android.Android
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.traccar.client.db.Database
-
-private fun playServicesAvailable(context: Context): Boolean =
-    GoogleApiAvailability.getInstance()
-        .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 
 internal actual fun platformModule(): Module = module {
     single<Context> { applicationContext }
@@ -41,19 +34,10 @@ internal actual fun platformModule(): Module = module {
     single<PositionProcessor> { AndroidBatteryProcessor(get()) }
 
     single<LocationSource>(named("platform")) {
-        val context = get<Context>()
-        val config = get<Config>()
-        val useFused = !config.preferPlatformProviders && playServicesAvailable(context)
-        Log.log("Using ${if (useFused) "Fused" else "Android"}LocationSource")
-        if (useFused) {
-            FusedLocationSource(get(), get(), get(), get())
-        } else {
-            AndroidLocationSource(get(), get(), get(), get())
-        }
+        Log.log("Using AndroidLocationSource")
+        AndroidLocationSource(get(), get(), get(), get())
     }
 
-    single { ActivityRecognitionDetector(get(), get(), get(), get()) }
-    single { GeofenceDetector(get(), get(), get(), get(), get()) }
     single { WakeLockHolder(get(), get(), get()) }
     single { AlarmHeartbeatTrigger(get(), get(), get(), get()) }
     single { PositionStationaryDetector(get(), get(), get(), get()) }
@@ -61,18 +45,9 @@ internal actual fun platformModule(): Module = module {
 
     single<List<SignalSource>> {
         val config = get<Config>()
-        val available = playServicesAvailable(get<Context>())
-        if (config.location.stopDetection && !available) {
-            Log.log("Using platform stop detection: Google Play Services unavailable")
-        }
         buildList {
             if (config.location.stopDetection) {
-                if (available) {
-                    add(get<ActivityRecognitionDetector>())
-                    add(get<GeofenceDetector>())
-                } else {
-                    add(get<PositionStationaryDetector>())
-                }
+                add(get<PositionStationaryDetector>())
                 if (config.location.heartbeatIntervalSeconds > 0) {
                     add(get<AlarmHeartbeatTrigger>())
                 }

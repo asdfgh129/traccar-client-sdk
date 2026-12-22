@@ -46,9 +46,8 @@ internal class UdpUploader(
     override suspend fun upload(position: Position): Boolean = withContext(Dispatchers.IO) {
         try {
             val packet = seal(position)
-            sendDatagram(packet)
-            val delays = buildSendDelays(config, powerState.isConstrained(config.lowBatteryThreshold))
-            scheduleCopies(packet, delays.zipWithNext { first, second -> second - first })
+            val constrained = powerState.isConstrained(config.lowBatteryThreshold)
+            val delays = sendWithCopies(packet, constrained)
             Log.log("UDP upload sent ${packet.size} bytes x${delays.size}")
             true
         } catch (e: CancellationException) {
@@ -61,8 +60,9 @@ internal class UdpUploader(
 
     override suspend fun uploadBatch(positions: List<Position>): Boolean = withContext(Dispatchers.IO) {
         try {
+            val constrained = powerState.isConstrained(config.lowBatteryThreshold)
             for (position in positions) {
-                sendDatagram(seal(position))
+                sendWithCopies(seal(position), constrained)
             }
             Log.log("UDP batch sent ${positions.size} positions")
             true
@@ -81,6 +81,13 @@ internal class UdpUploader(
 
     private fun sendDatagram(packet: ByteArray) {
         socket.send(DatagramPacket(packet, packet.size, address, port))
+    }
+
+    private fun sendWithCopies(packet: ByteArray, constrained: Boolean): List<Long> {
+        val delays = buildSendDelays(config, constrained)
+        sendDatagram(packet)
+        scheduleCopies(packet, delays.zipWithNext { first, second -> second - first })
+        return delays
     }
 
     private fun scheduleCopies(packet: ByteArray, intervals: List<Long>) {

@@ -47,9 +47,11 @@ class Tracker internal constructor(
     suspend fun clearLogs() = Log.store?.clear()
 
     suspend fun updateConfig(newConfig: Config): Tracker = sharedMutex.withLock {
+        replaceLocked(newConfig)
+    }
+
+    internal suspend fun dispose() {
         componentScope.coroutineContext.job.cancelAndJoin()
-        sharedTrackerInstance = null
-        bootstrap(newConfig)
     }
 }
 
@@ -64,8 +66,18 @@ suspend fun sharedTracker(): Tracker? = sharedMutex.withLock {
 }
 
 suspend fun sharedTracker(config: Config): Tracker = sharedMutex.withLock {
-    sharedTrackerInstance?.let { return@withLock it }
-    bootstrap(config)
+    val existing = sharedTrackerInstance
+    when {
+        existing == null -> bootstrap(config)
+        existing.config == config -> existing
+        else -> replaceLocked(config)
+    }
+}
+
+private suspend fun replaceLocked(config: Config): Tracker {
+    sharedTrackerInstance?.dispose()
+    sharedTrackerInstance = null
+    return bootstrap(config)
 }
 
 private suspend fun bootstrap(config: Config): Tracker {

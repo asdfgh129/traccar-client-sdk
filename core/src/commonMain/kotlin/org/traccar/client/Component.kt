@@ -2,6 +2,7 @@ package org.traccar.client
 
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,7 +47,15 @@ internal fun <T> CoroutineScope.observeState(
 ): Job = launch {
     try {
         state.map(select).distinctUntilChanged().collectLatest(block)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Log.log("State observer failed: ${e.message}")
     } finally {
-        block(inactive)
+        try {
+            block(inactive)
+        } catch (e: Throwable) {
+            Log.log("State cleanup failed: ${e.message}")
+        }
     }
 }

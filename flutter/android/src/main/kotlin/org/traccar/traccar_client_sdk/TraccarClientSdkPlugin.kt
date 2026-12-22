@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.traccar.client.Accuracy
 import org.traccar.client.Config
 import org.traccar.client.LocationConfig
@@ -98,10 +99,24 @@ class TraccarClientSdkPlugin :
 
     private fun CoroutineScope.launchHandler(result: Result, block: suspend () -> Any?) {
         launch {
+            val outcome = withTimeoutOrNull(30_000L) {
+                try {
+                    Pair(block(), null)
+                } catch (e: Throwable) {
+                    Pair(null, e)
+                }
+            }
             try {
-                result.success(block())
-            } catch (e: Throwable) {
-                result.error(e::class.simpleName ?: "error", e.message, null)
+                when {
+                    outcome == null -> result.error("Timeout", "Method call timed out", null)
+                    outcome.second != null -> {
+                        val error = outcome.second!!
+                        result.error(error::class.simpleName ?: "error", error.message, null)
+                    }
+                    else -> result.success(outcome.first)
+                }
+            } catch (_: IllegalStateException) {
+                // Engine detached before the result could be delivered.
             }
         }
     }
@@ -126,7 +141,7 @@ class TraccarClientSdkPlugin :
             ),
             wakeLock = args["wakeLock"] as Boolean,
             buffer = args["buffer"] as Boolean,
-            preferPlatformProviders = args["preferPlatformProviders"] as Boolean,
+            preferPlatformProviders = args["preferPlatformProviders"] as? Boolean ?: true,
             notification = NotificationConfig(text = notification["text"] as String),
         )
 
@@ -134,16 +149,12 @@ class TraccarClientSdkPlugin :
         val udpPort = (args["udpPort"] as? Number)?.toInt()
         val udpKeyId = (args["udpKeyId"] as? Number)?.toInt() ?: 1
         val udpKey = args["udpKey"] as? String
-        val udpConfigured = !udpHost.isNullOrBlank()
-            || udpPort != null
-            || !udpKey.isNullOrBlank()
-        if (udpConfigured) {
-            require(!udpHost.isNullOrBlank()) { "UDP host is required" }
-            require(udpPort != null && udpPort in 1..65535) { "UDP port must be 1..65535" }
+        val udpComplete = !udpHost.isNullOrBlank() && udpPort != null && !udpKey.isNullOrBlank()
+        if (udpComplete) {
+            require(udpPort!! in 1..65535) { "UDP port must be 1..65535" }
             require(udpKeyId in 1..255) { "UDP key id must be 1..255" }
-            require(!udpKey.isNullOrBlank()) { "UDP key is required" }
             val decoded = try {
-                Base64.decode(udpKey, Base64.DEFAULT)
+                Base64.decode(udpKey!!, Base64.DEFAULT)
             } catch (e: IllegalArgumentException) {
                 throw IllegalArgumentException("UDP key must be base64", e)
             }
@@ -151,10 +162,10 @@ class TraccarClientSdkPlugin :
         }
 
         return config.copy(
-            udpHost = udpHost?.takeUnless { it.isBlank() },
-            udpPort = udpPort,
+            udpHost = if (udpComplete) udpHost else null,
+            udpPort = if (udpComplete) udpPort else null,
             udpKeyId = udpKeyId,
-            udpKey = udpKey?.takeUnless { it.isBlank() },
+            udpKey = if (udpComplete) udpKey else null,
         )
     }
 }

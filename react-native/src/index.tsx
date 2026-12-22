@@ -52,8 +52,7 @@ export interface Config {
    */
   buffer?: boolean;
   /**
-   * When true, the Android SDK uses the platform `LocationManager` directly
-   * even when Google Play Services is available. Ignored on iOS.
+   * Deprecated and ignored. Android always uses the platform `LocationManager`.
    */
   preferPlatformProviders?: boolean;
   notification?: NotificationConfig;

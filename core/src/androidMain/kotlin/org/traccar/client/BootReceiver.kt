@@ -17,6 +17,8 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 sharedTracker()
+            } catch (e: Throwable) {
+                Log.log("Boot tracker init failed: ${e.message}")
             } finally {
                 pending.finish()
             }
