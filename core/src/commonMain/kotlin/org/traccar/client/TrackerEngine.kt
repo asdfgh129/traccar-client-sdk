@@ -69,8 +69,20 @@ class TrackerEngine internal constructor(
         val state = stateStore.state.value
         if (!state.enabled || !state.paused) return
         Log.log("HeartbeatTick")
-        val position = locationSource.fetchOnce()
-            ?: Position(time = Clock.System.now().toEpochMilliseconds())
+        val now = Clock.System.now().toEpochMilliseconds()
+        val fresh = locationSource.fetchOnce(allowCached = false)
+        val position = if (fresh != null) {
+            fresh.copy(time = now)
+        } else {
+            val cached = locationSource.lastKnownPosition()
+            if (cached != null) {
+                Log.log("Heartbeat using cached location")
+                cached.copy(time = now, speed = 0.0, bearing = 0.0)
+            } else {
+                Log.log("Heartbeat without coordinates")
+                Position(time = now)
+            }
+        }
         heartbeatPositions.emit(position.copy(heartbeat = true))
     }
 

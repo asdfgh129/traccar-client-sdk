@@ -18,7 +18,8 @@ internal val LOCATION_FETCH_TIMEOUT: Duration = 30.seconds
 
 interface LocationSource {
     val positions: Flow<Position>
-    suspend fun fetchOnce(): Position?
+    suspend fun fetchOnce(allowCached: Boolean = true): Position?
+    fun lastKnownPosition(): Position? = null
 }
 
 internal enum class LocationMode { Off, Active, Stationary }

@@ -63,10 +63,25 @@ class AndroidLocationSource(
         stopUpdates()
     }
 
-    override suspend fun fetchOnce(): Position? = try {
+    override suspend fun fetchOnce(allowCached: Boolean): Position? = try {
         val fresh = withTimeoutOrNull(LOCATION_FETCH_TIMEOUT) { awaitCurrentLocation() }
-        (fresh ?: locationManager.getLastKnownLocation(locationConfig.accuracy.toAndroidProvider()))
-            ?.toPosition()
+        if (fresh != null) {
+            fresh.toPosition()
+        } else if (allowCached) {
+            lastKnownPosition()
+        } else {
+            null
+        }
+    } catch (e: SecurityException) {
+        Log.log("Location permission missing: $e")
+        null
+    } catch (e: IllegalStateException) {
+        Log.log("Location provider unavailable: $e")
+        null
+    }
+
+    override fun lastKnownPosition(): Position? = try {
+        locationManager.getLastKnownLocation(locationConfig.accuracy.toAndroidProvider())?.toPosition()
     } catch (e: SecurityException) {
         Log.log("Location permission missing: $e")
         null
